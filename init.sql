@@ -1,5 +1,6 @@
 -- ==============================================================================
 -- VM 4: Dedicated PostgreSQL Database Bootstrap Script
+-- Canonical Prisma schema: core-backend/prisma/schema.prisma (synced via db push)
 -- ==============================================================================
 
 CREATE TYPE "Role" AS ENUM ('ADMIN', 'USER');
@@ -31,7 +32,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS sessions (
     id VARCHAR(36) PRIMARY KEY,
-    "userId" VARCHAR(36) REFERENCES users(id) ON DELETE CASCADE,
+    "userId" VARCHAR(36) REFERENCES users(id) ON DELETE CASCADE NOT NULL,
     "tokenHash" VARCHAR(255) NOT NULL,
     "ipAddress" VARCHAR(45),
     "userAgent" TEXT,
@@ -197,41 +198,6 @@ CREATE TABLE IF NOT EXISTS challenge_user_access (
     UNIQUE ("userId", "challengeId")
 );
 
-CREATE TABLE IF NOT EXISTS team_challenge_projects (
-    id VARCHAR(36) PRIMARY KEY,
-    team "TeamType" NOT NULL,
-    title VARCHAR(255) NOT NULL,
-    description TEXT,
-    "challengeId" VARCHAR(36) REFERENCES challenges(id) ON DELETE SET NULL,
-    "uploadedById" VARCHAR(36) REFERENCES users(id) ON DELETE CASCADE NOT NULL,
-    "pdfFileName" VARCHAR(255) NOT NULL,
-    "pdfMimeType" VARCHAR(100) DEFAULT 'application/pdf' NOT NULL,
-    "pdfSizeBytes" INTEGER NOT NULL,
-    "pdfData" BYTEA NOT NULL,
-    status "TeamVerdictStatus" DEFAULT 'PENDING' NOT NULL,
-    "totalPointsAwarded" INTEGER DEFAULT 0 NOT NULL,
-    "pointsPerMember" INTEGER DEFAULT 0 NOT NULL,
-    "memberCountAtVerdict" INTEGER DEFAULT 0 NOT NULL,
-    "adminNotes" TEXT,
-    "reviewedById" VARCHAR(36),
-    "reviewedAt" TIMESTAMP WITH TIME ZONE,
-    "createdAt" TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    "updatedAt" TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS team_point_awards (
-    id VARCHAR(36) PRIMARY KEY,
-    "projectId" VARCHAR(36) REFERENCES team_challenge_projects(id) ON DELETE CASCADE NOT NULL,
-    "userId" VARCHAR(36) REFERENCES users(id) ON DELETE CASCADE NOT NULL,
-    team "TeamType" NOT NULL,
-    "challengeId" VARCHAR(36),
-    points INTEGER NOT NULL,
-    note TEXT,
-    "awardedById" VARCHAR(36),
-    "createdAt" TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    UNIQUE ("projectId", "userId")
-);
-
 CREATE TABLE IF NOT EXISTS system_settings (
     id VARCHAR(36) PRIMARY KEY,
     "maintenanceEnabled" BOOLEAN DEFAULT false NOT NULL,
@@ -288,17 +254,222 @@ CREATE TABLE IF NOT EXISTS bug_reports (
     "updatedAt" TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
--- Seed default OWASP Juice Shop target
-INSERT INTO challenges (id, slug, name, description, category, difficulty, points, "dockerImage", "internalPort")
-VALUES (
-    'juice-shop-default-uuid',
-    'owasp-juice-shop',
-    'OWASP Juice Shop',
-    'Modern and sophisticated insecure web application designed for security trainings and CTF competitions. Covers the entire OWASP Top 10 vulnerabilities.',
-    'Web Exploitation',
-    'Medium',
-    500,
+-- Seed 10 OWASP Juice Shop v16.0.0 1-Star Starter Challenges (Easy / Auto-Verify)
+INSERT INTO challenges (
+    id, slug, name, description, category, difficulty, points, "isEnabled",
+    "runtimeType", "proxmoxNode", "connectionType", "dockerImage", "internalPort",
+    "cpuCores", "ramMB", "diskGB", "verificationType", "autoCheckType", "autoCheckConfig"
+)
+VALUES
+(
+    'juice-01-score-board-uuid',
+    'juice-01-score-board',
+    '1. Score Board',
+    'Gjeni faqen e fshehur të tabelës së pikëve (/score-board) duke inspektuar kodin burimor të faqes ose skedarët JavaScript (main.js) me DevTools të shfletuesit.',
+    'Miscellaneous',
+    'Easy',
+    100,
+    true,
+    'DOCKER',
+    'AUTO',
+    'HTTP',
     'bkimminich/juice-shop:v16.0.0',
-    3000
-) ON CONFLICT (slug) DO NOTHING;
+    3000,
+    1,
+    1024,
+    8,
+    'AUTO_CHECK',
+    'HTTP_API',
+    '{"path":"/api/Challenges","method":"GET","expectedStatus":200,"juiceShopMode":true,"juiceShopMinSolved":1,"juiceShopChallengeKey":"scoreBoardChallenge"}'::jsonb
+),
+(
+    'juice-02-dom-xss-uuid',
+    'juice-02-dom-xss',
+    '2. DOM XSS',
+    'Kryeni një sulm Cross-Site Scripting (DOM-based) përmes fushës së kërkimit në krye të faqes (p.sh. duke përdorur një tag <iframe src="javascript:alert(''xss'')">).',
+    'XSS',
+    'Easy',
+    100,
+    true,
+    'DOCKER',
+    'AUTO',
+    'HTTP',
+    'bkimminich/juice-shop:v16.0.0',
+    3000,
+    1,
+    1024,
+    8,
+    'AUTO_CHECK',
+    'HTTP_API',
+    '{"path":"/api/Challenges","method":"GET","expectedStatus":200,"juiceShopMode":true,"juiceShopMinSolved":1,"juiceShopChallengeKey":"localXssChallenge"}'::jsonb
+),
+(
+    'juice-03-bonus-payload-uuid',
+    'juice-03-bonus-payload',
+    '3. Bonus Payload',
+    'Përdorni të njëjtën fushë kërkimi (DOM XSS) në krye të faqes për të injektuar luajtësin muzikor të SoundCloud-it me këtë payload: <iframe width="100%" height="166" scrolling="no" frameborder="no" allow="autoplay" src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/771984076&color=%23ff5500&auto_play=true&hide_related=false&show_comments=true&show_user=true&show_reposts=false&show_teaser=true"></iframe>',
+    'XSS',
+    'Easy',
+    100,
+    true,
+    'DOCKER',
+    'AUTO',
+    'HTTP',
+    'bkimminich/juice-shop:v16.0.0',
+    3000,
+    1,
+    1024,
+    8,
+    'AUTO_CHECK',
+    'HTTP_API',
+    '{"path":"/api/Challenges","method":"GET","expectedStatus":200,"juiceShopMode":true,"juiceShopMinSolved":1,"juiceShopChallengeKey":"xssBonusChallenge"}'::jsonb
+),
+(
+    'juice-04-privacy-policy-uuid',
+    'juice-04-privacy-policy',
+    '4. Privacy Policy',
+    'Lexoni politikën e privatësisë së dyqanit: duhet të regjistroheni, të hyni në llogari dhe të hapni faqen e privatësisë (Privacy Policy) nga menuja e përdoruesit.',
+    'Miscellaneous',
+    'Easy',
+    100,
+    true,
+    'DOCKER',
+    'AUTO',
+    'HTTP',
+    'bkimminich/juice-shop:v16.0.0',
+    3000,
+    1,
+    1024,
+    8,
+    'AUTO_CHECK',
+    'HTTP_API',
+    '{"path":"/api/Challenges","method":"GET","expectedStatus":200,"juiceShopMode":true,"juiceShopMinSolved":1,"juiceShopChallengeKey":"privacyPolicyChallenge"}'::jsonb
+),
+(
+    'juice-05-error-handling-uuid',
+    'juice-05-error-handling',
+    '5. Error Handling',
+    'Provokoni një gabim në server që nuk trajtohet siç duhet, duke bërë që aplikacioni të shfaqë një stack trace të plotë (p.sh. duke dërguar një apostrof '' te fusha e hyrjes/login).',
+    'Security Misconfiguration',
+    'Easy',
+    100,
+    true,
+    'DOCKER',
+    'AUTO',
+    'HTTP',
+    'bkimminich/juice-shop:v16.0.0',
+    3000,
+    1,
+    1024,
+    8,
+    'AUTO_CHECK',
+    'HTTP_API',
+    '{"path":"/api/Challenges","method":"GET","expectedStatus":200,"juiceShopMode":true,"juiceShopMinSolved":1,"juiceShopChallengeKey":"errorHandlingChallenge"}'::jsonb
+),
+(
+    'juice-06-confidential-document-uuid',
+    'juice-06-confidential-document',
+    '6. Confidential Document',
+    'Gjeni dhe aksesoni një dokument konfidencial të kompanisë brenda direktorisë publike /ftp të faqes.',
+    'Sensitive Data Exposure',
+    'Easy',
+    100,
+    true,
+    'DOCKER',
+    'AUTO',
+    'HTTP',
+    'bkimminich/juice-shop:v16.0.0',
+    3000,
+    1,
+    1024,
+    8,
+    'AUTO_CHECK',
+    'HTTP_API',
+    '{"path":"/api/Challenges","method":"GET","expectedStatus":200,"juiceShopMode":true,"juiceShopMinSolved":1,"juiceShopChallengeKey":"confidentialDocumentChallenge"}'::jsonb
+),
+(
+    'juice-07-zero-stars-uuid',
+    'juice-07-zero-stars',
+    '7. Zero Stars',
+    'Jepni një vlerësim (feedback) me 0 yje te faqja Customer Feedback, duke anashkaluar kufizimin e ndërfaqes (p.sh. përmes DevTools ose Burp Suite).',
+    'Improper Input Validation',
+    'Easy',
+    100,
+    true,
+    'DOCKER',
+    'AUTO',
+    'HTTP',
+    'bkimminich/juice-shop:v16.0.0',
+    3000,
+    1,
+    1024,
+    8,
+    'AUTO_CHECK',
+    'HTTP_API',
+    '{"path":"/api/Challenges","method":"GET","expectedStatus":200,"juiceShopMode":true,"juiceShopMinSolved":1,"juiceShopChallengeKey":"zeroStarsChallenge"}'::jsonb
+),
+(
+    'juice-08-repetitive-registration-uuid',
+    'juice-08-repetitive-registration',
+    '8. Repetitive Registration',
+    'Regjistroni një përdorues të ri duke anashkaluar kontrollin që fjalëkalimi dhe përsëritja e tij të jenë të njëjta (duke manipuluar kërkesën HTTP).',
+    'Improper Input Validation',
+    'Easy',
+    100,
+    true,
+    'DOCKER',
+    'AUTO',
+    'HTTP',
+    'bkimminich/juice-shop:v16.0.0',
+    3000,
+    1,
+    1024,
+    8,
+    'AUTO_CHECK',
+    'HTTP_API',
+    '{"path":"/api/Challenges","method":"GET","expectedStatus":200,"juiceShopMode":true,"juiceShopMinSolved":1,"juiceShopChallengeKey":"repetitiveRegistrationChallenge"}'::jsonb
+),
+(
+    'juice-09-outdated-allowlist-uuid',
+    'juice-09-outdated-allowlist',
+    '9. Outdated Allowlist',
+    'Ridrejtoni veten në një faqe të jashtme duke shfrytëzuar një URL të vjetër kriptomonedhash që lejohet ende nga sistemi i ridrejtimit (/redirect?to=...).',
+    'Unvalidated Redirects',
+    'Easy',
+    100,
+    true,
+    'DOCKER',
+    'AUTO',
+    'HTTP',
+    'bkimminich/juice-shop:v16.0.0',
+    3000,
+    1,
+    1024,
+    8,
+    'AUTO_CHECK',
+    'HTTP_API',
+    '{"path":"/api/Challenges","method":"GET","expectedStatus":200,"juiceShopMode":true,"juiceShopMinSolved":1,"juiceShopChallengeKey":"redirectCryptoCurrencyChallenge"}'::jsonb
+),
+(
+    'juice-10-bully-chatbot-uuid',
+    'juice-10-bully-chatbot',
+    '10. Bully Chatbot',
+    'Merrni një kod kuponi falas nga chatbot-i i faqes (Support Chat) duke i kërkuar me këmbëngulje derisa ai të dorëzohet.',
+    'Miscellaneous',
+    'Easy',
+    100,
+    true,
+    'DOCKER',
+    'AUTO',
+    'HTTP',
+    'bkimminich/juice-shop:v16.0.0',
+    3000,
+    1,
+    1024,
+    8,
+    'AUTO_CHECK',
+    'HTTP_API',
+    '{"path":"/api/Challenges","method":"GET","expectedStatus":200,"juiceShopMode":true,"juiceShopMinSolved":1,"juiceShopChallengeKey":"bullyChatbotChallenge"}'::jsonb
+)
+ON CONFLICT (slug) DO NOTHING;
 

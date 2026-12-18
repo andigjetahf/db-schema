@@ -411,4 +411,3 @@ model BugReport {
   @@index([userId, createdAt])
   @@map("bug_reports")
 }
-
