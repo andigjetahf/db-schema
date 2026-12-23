@@ -13,6 +13,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-ctf_db}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Runs automatically only when postgres_data is initialized empty; incremental schema updates are synced by core-backend (`prisma db push`).
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     ports:
       # Exposes 5432 to the internal Proxmox subnet (accessible only to VM 3 Core Backend)
